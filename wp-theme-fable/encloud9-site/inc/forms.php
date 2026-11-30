@@ -137,9 +137,11 @@ function n9_form_receive(WP_REST_Request $r) {
 	$def = $kinds[$kind];
 
 	// Bots: a field people never see, and a form sent faster than a person can.
-	if (trim((string) $r->get_param('n9_hp')) !== '') return new WP_REST_Response(['ok' => true, 'thanks' => $def['thanks']], 200);
+	// These are kept as "suspect" entries, not dropped, so a real person (autofill on a
+	// repeat visit) never loses a lead silently. Suspect entries are not sent to Dynamics
+	// and send no notice; they wait in Form entries for a person to look at.
 	$age = (int) $r->get_param('n9_age');
-	if ($age < 2500) return new WP_REST_Response(['ok' => true, 'thanks' => $def['thanks']], 200);
+	$suspect = trim((string) $r->get_param('n9_hp')) !== '' ? 'honeypot filled' : ($age < 2500 ? 'sent in ' . max(0, $age) . ' ms' : '');
 
 	// Per-address limit: 20 sends in 10 minutes (an office shares one address).
 	$ip = n9_client_ip();
@@ -180,7 +182,7 @@ function n9_form_receive(WP_REST_Request $r) {
 
 	$id = wp_insert_post([
 		'post_type' => 'n9_entry', 'post_status' => 'private',
-		'post_title' => $def['label'] . ': ' . ($data['email'] ?? ''),
+		'post_title' => ($suspect !== '' ? 'SUSPECT ' : '') . $def['label'] . ': ' . ($data['email'] ?? ''),
 	], true);
 	if (is_wp_error($id)) return new WP_REST_Response(['ok' => false, 'error' => 'save'], 500);
 	update_post_meta($id, '_n9_kind', $kind);
@@ -191,9 +193,14 @@ function n9_form_receive(WP_REST_Request $r) {
 	update_post_meta($id, '_n9_title', $title);
 	update_post_meta($id, '_n9_ip', $ip);
 	update_post_meta($id, '_n9_cuvid', n9_visitor_key());
-	update_post_meta($id, '_n9_status', 'waiting');
 	update_post_meta($id, '_n9_tries', 0);
 
+	if ($suspect !== '') {
+		update_post_meta($id, '_n9_status', 'suspect, not sent (' . $suspect . ')');
+		return new WP_REST_Response(['ok' => true, 'suspect' => true, 'thanks' => $def['thanks']], 200);
+	}
+
+	update_post_meta($id, '_n9_status', 'waiting');
 	n9_form_send($id);
 	n9_form_notify($id);
 

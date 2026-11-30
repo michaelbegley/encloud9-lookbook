@@ -112,7 +112,7 @@
     }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
       .then(function (res) {
         if (res.j && res.j.ok) {
-          try { if (window.gtag) gtag('event', 'generate_lead', { form_name: kind }); } catch (e) {}
+          try { if (window.gtag && !res.j.suspect) gtag('event', 'generate_lead', { form_name: kind }); } catch (e) {}
           if (res.j.thanks) { location.href = res.j.thanks; return; }
           f.reset();
           say(f, 'Thanks. We have your answers and will use them on the call.');

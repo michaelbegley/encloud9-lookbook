@@ -326,7 +326,7 @@ def main():
         myhdr = re.search(r'<header class="top">.*?</header>', h, re.S).group(0)
         minimal = hnorm(myhdr) != hnorm(base_hdr)
         if minimal:
-            open(os.path.join(THEME, 'parts', 'header-minimal.html'), 'w').write(part(fix_urls(myhdr, '/')))
+            open(os.path.join(THEME, 'parts', 'header-minimal.html'), 'w').write(part(fix_urls(myhdr, path)))
         myftr = re.search(r'<footer class="foot">.*?</footer>', h, re.S)
         ftr_variants[hnorm(myftr.group(0)) == hnorm(base_ftr) if myftr else None] += 1
 
